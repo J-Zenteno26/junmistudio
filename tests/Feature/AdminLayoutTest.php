@@ -46,7 +46,7 @@ it('keeps upcoming modules unavailable while showing their names', function () {
         ->assertSee('Configuración')
         ->assertSee('Próximas secciones');
 
-    foreach (['products', 'inventory', 'orders', 'customers', 'discounts', 'settings'] as $path) {
+    foreach (['inventory', 'orders', 'customers', 'discounts', 'settings'] as $path) {
         $this->get('/admin/'.$path)->assertNotFound();
     }
 });

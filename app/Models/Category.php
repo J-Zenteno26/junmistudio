@@ -42,6 +42,12 @@ class Category extends Model
         return $this->hasMany(Subcategory::class)->orderBy('sort_order')->orderBy('name');
     }
 
+    /** @return HasMany<Product, $this> */
+    public function products(): HasMany
+    {
+        return $this->hasMany(Product::class);
+    }
+
     /** @param Builder<Category> $query */
     #[Scope]
     protected function availableInCatalog(Builder $query): void

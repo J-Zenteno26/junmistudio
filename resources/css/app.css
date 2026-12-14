@@ -382,6 +382,20 @@
         cursor: wait;
     }
 
+    .junmi-button--yellow {
+        background: #facd6b;
+        color: #0742a0;
+        box-shadow: 0 6px 0 #c6943d, 0 13px 18px rgb(153 70 65 / 12%);
+    }
+
+    .junmi-button--yellow:hover {
+        background: #f8c455;
+    }
+
+    .junmi-button--yellow:active {
+        box-shadow: 0 3px 0 #c6943d;
+    }
+
     @media (max-width: 767px) {
         .junmi-login-shell {
             grid-template-columns: minmax(0, 1fr);

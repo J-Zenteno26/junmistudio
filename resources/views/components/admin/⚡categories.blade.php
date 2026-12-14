@@ -31,6 +31,8 @@ new class extends Component
         return Category::query()->with('subcategories')->orderBy('sort_order')->orderBy('name')->get();
     }
 
+    // Conservado por compatibilidad con las pruebas y cualquier llamada existente.
+    // La interacción normal del acordeón se realiza localmente con Alpine.js.
     public function toggleCategory(int $categoryId): void
     {
         $this->authorizeAccess();
@@ -214,12 +216,17 @@ new class extends Component
 };
 ?>
 
-<div class="grid min-w-0 gap-5">
+<style>[x-cloak] { display: none !important; }</style>
+
+<div class="grid min-w-0 gap-5"
+    x-data="{ openId: @js($expandedCategoryId), serverExpandedId: @js($expandedCategoryId) }"
+    x-effect="if ($wire.expandedCategoryId !== serverExpandedId) { serverExpandedId = $wire.expandedCategoryId; openId = serverExpandedId; }">
     <div class="flex min-w-0 flex-wrap items-center justify-between gap-4">
         <p class="min-w-0 max-w-xl text-sm leading-6 text-junmi-blue/70">Organiza las categorías y subcategorías que verán tus clientes en el catálogo.</p>
-        <x-admin.button wire:click="startCreatingCategory" class="flex w-auto! min-w-44 items-center justify-center gap-2">
+        <button type="button" wire:click="startCreatingCategory"
+            class="inline-flex min-h-12 min-w-44 items-center justify-center gap-2 rounded-2xl border border-[#e1b44d] bg-[#facd6b] px-5 py-3 font-bold text-[#0742a0] shadow-[0_4px_0_#dba746] transition hover:bg-[#ffe09a] active:translate-y-0.5 active:shadow-[0_2px_0_#dba746] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-junmi-coral">
             <x-admin.icon name="plus" class="size-5" /> Nueva categoría
-        </x-admin.button>
+        </button>
     </div>
 
     @if ($notice !== '')
@@ -235,54 +242,59 @@ new class extends Component
     @else
         <div class="grid min-w-0 gap-3">
             @foreach ($this->categories as $category)
-                @php($expanded = $expandedCategoryId === $category->id)
-                <section wire:key="category-{{ $category->id }}" @class(['min-w-0 overflow-hidden rounded-3xl border bg-white shadow-sm transition-colors', 'border-junmi-blue/40' => $expanded, 'border-junmi-blue/10' => ! $expanded])>
-                    <button type="button" wire:click="toggleCategory({{ $category->id }})" aria-expanded="{{ $expanded ? 'true' : 'false' }}" aria-controls="category-panel-{{ $category->id }}" class="flex min-h-18 w-full min-w-0 items-center gap-3 px-4 py-3 text-left focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-junmi-coral sm:px-5">
-                        <span class="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-junmi-cream text-junmi-blue" aria-hidden="true"><x-admin.icon name="folders" /></span>
+                <section wire:key="category-{{ $category->id }}" x-bind:class="openId === {{ $category->id }} ? 'border-junmi-blue/40' : 'border-junmi-blue/10'"
+                    class="min-w-0 overflow-hidden rounded-3xl border bg-white shadow-sm transition-colors">
+                    <button type="button"
+                        x-on:click="openId = openId === {{ $category->id }} ? null : {{ $category->id }}"
+                        x-bind:aria-expanded="String(openId === {{ $category->id }})"
+                        aria-controls="category-panel-{{ $category->id }}"
+                        class="flex min-h-18 w-full min-w-0 items-center gap-3 px-4 py-3 text-left focus-visible:outline-3 focus-visible:outline-offset-[-3px] focus-visible:outline-junmi-coral sm:px-5">
+                        <span class="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-[#facd6b] text-junmi-blue" aria-hidden="true"><x-admin.icon name="folders" /></span>
                         <span class="min-w-0 flex-1">
                             <span class="block truncate font-bold">{{ $category->name }}</span>
                             <span class="mt-0.5 block text-xs text-junmi-blue/65">{{ $category->subcategories->count() }} {{ $category->subcategories->count() === 1 ? 'subcategoría' : 'subcategorías' }} <span aria-hidden="true">·</span> Orden {{ $category->sort_order }}</span>
                         </span>
-                        <span @class(['hidden shrink-0 rounded-full px-2.5 py-1 text-xs font-bold sm:inline-flex', 'bg-junmi-blue/10 text-junmi-blue' => $category->is_active, 'bg-junmi-coral/20 text-junmi-brown' => ! $category->is_active])>{{ $category->is_active ? 'Activa' : 'Inactiva' }}</span>
-                        <x-admin.icon :name="$expanded ? 'chevron-up' : 'chevron-down'" class="size-5 text-junmi-blue/65" />
+                        {{-- El estado es metadato, no una acción. Visible también en móvil. --}}
+                        <span @class(['shrink-0 rounded-full px-2 py-1 text-[11px] font-bold sm:px-2.5 sm:text-xs', 'bg-junmi-blue/10 text-junmi-blue' => $category->is_active, 'bg-junmi-coral/20 text-junmi-brown' => ! $category->is_active])>{{ $category->is_active ? 'Activa' : 'Inactiva' }}</span>
+                        <span class="shrink-0 text-junmi-blue/65" aria-hidden="true">
+                            <span x-show="openId !== {{ $category->id }}"><x-admin.icon name="chevron-down" class="size-5" /></span>
+                            <span x-show="openId === {{ $category->id }}" x-cloak><x-admin.icon name="chevron-up" class="size-5" /></span>
+                        </span>
                     </button>
 
-                    <div id="category-panel-{{ $category->id }}" @if (! $expanded) hidden @endif class="min-w-0 border-t border-junmi-blue/10 px-4 pb-4 pt-3 sm:px-5">
-                        @if ($expanded)
-                            <div class="flex flex-wrap items-center gap-1 border-b border-junmi-blue/10 pb-3">
-                                <span @class(['mr-auto inline-flex min-h-9 items-center rounded-full px-3 text-xs font-bold sm:hidden', 'bg-junmi-blue/10 text-junmi-blue' => $category->is_active, 'bg-junmi-coral/20 text-junmi-brown' => ! $category->is_active])>{{ $category->is_active ? 'Activa' : 'Inactiva' }}</span>
-                                <button type="button" wire:click="startEditingCategory({{ $category->id }})" class="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold hover:bg-junmi-cream focus-visible:outline-3 focus-visible:outline-junmi-coral"><x-admin.icon name="pencil" class="size-4" /> Editar</button>
-                                <button type="button" wire:click="toggleCategoryStatus({{ $category->id }})" class="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold hover:bg-junmi-cream focus-visible:outline-3 focus-visible:outline-junmi-coral"><x-admin.icon :name="$category->is_active ? 'circle-off' : 'circle-check'" class="size-4" /> {{ $category->is_active ? 'Desactivar' : 'Activar' }}</button>
-                            </div>
+                    <div id="category-panel-{{ $category->id }}" x-show="openId === {{ $category->id }}" x-cloak
+                        class="min-w-0 border-t border-junmi-blue/10 px-4 pb-4 pt-3 sm:px-5">
+                        <div class="flex flex-wrap items-center gap-1 border-b border-junmi-blue/10 pb-3">
+                            <button type="button" wire:click="startEditingCategory({{ $category->id }})" class="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold hover:bg-junmi-cream focus-visible:outline-3 focus-visible:outline-junmi-coral"><x-admin.icon name="pencil" class="size-4" /> Editar</button>
+                            <button type="button" wire:click="toggleCategoryStatus({{ $category->id }})" class="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold text-junmi-brown hover:bg-junmi-coral/10 focus-visible:outline-3 focus-visible:outline-junmi-coral"><x-admin.icon :name="$category->is_active ? 'circle-off' : 'circle-check'" class="size-4" /> {{ $category->is_active ? 'Desactivar' : 'Activar' }}</button>
+                        </div>
 
-                            <div class="mt-4 flex min-w-0 flex-wrap items-center justify-between gap-2">
-                                <h3 class="inline-flex items-center gap-2 font-bold"><x-admin.icon name="folder-tree" class="size-5" /> Subcategorías</h3>
-                                <button type="button" wire:click="startAddingSubcategory({{ $category->id }})" class="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-junmi-blue/25 px-3 text-sm font-bold hover:bg-junmi-cream focus-visible:outline-3 focus-visible:outline-junmi-coral"><x-admin.icon name="plus" class="size-4" /> Subcategoría</button>
-                            </div>
+                        <div class="mt-4 flex min-w-0 flex-wrap items-center justify-between gap-2">
+                            <h3 class="inline-flex items-center gap-2 font-bold"><x-admin.icon name="folder-tree" class="size-5" /> Subcategorías</h3>
+                            <button type="button" wire:click="startAddingSubcategory({{ $category->id }})" class="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-[#e8c665] bg-[#fff8dc] px-3 text-sm font-bold hover:bg-[#facd6b] focus-visible:outline-3 focus-visible:outline-junmi-coral"><x-admin.icon name="plus" class="size-4" /> Subcategoría</button>
+                        </div>
 
-                            @if ($category->subcategories->isEmpty())
-                                <div class="mt-3 flex min-w-0 flex-wrap items-center gap-3 rounded-2xl border border-dashed border-junmi-blue/20 bg-junmi-cream/40 px-4 py-3">
-                                    <x-admin.icon name="folder-tree" class="size-5 text-junmi-blue/55" />
-                                    <p class="min-w-0 flex-1 text-sm text-junmi-blue/70">Aún no hay subcategorías.</p>
-                                    <button type="button" wire:click="startAddingSubcategory({{ $category->id }})" class="min-h-11 rounded-xl px-2 text-sm font-bold underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-junmi-coral">Agregar la primera</button>
-                                </div>
-                            @else
-                                <ul class="mt-3 grid min-w-0 gap-2">
-                                    @foreach ($category->subcategories as $subcategory)
-                                        <li wire:key="subcategory-{{ $subcategory->id }}" class="flex min-w-0 flex-wrap items-center gap-2 rounded-2xl border border-junmi-blue/10 bg-junmi-cream/35 px-3 py-2 sm:flex-nowrap">
-                                            <div class="min-w-0 flex-1">
-                                                <p class="break-words text-sm font-bold">{{ $subcategory->name }}</p>
-                                                <p class="text-xs text-junmi-blue/60">Orden {{ $subcategory->sort_order }}</p>
-                                            </div>
-                                            <span @class(['shrink-0 rounded-full px-2 py-1 text-xs font-bold', 'bg-junmi-blue/10 text-junmi-blue' => $subcategory->is_active, 'bg-junmi-coral/20 text-junmi-brown' => ! $subcategory->is_active])>{{ $subcategory->is_active ? 'Activa' : 'Inactiva' }}</span>
-                                            <div class="flex w-full shrink-0 items-center justify-end gap-1 sm:w-auto">
-                                                <button type="button" wire:click="startEditingSubcategory({{ $subcategory->id }})" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-bold hover:bg-white focus-visible:outline-3 focus-visible:outline-junmi-coral"><x-admin.icon name="pencil" class="size-4" /> Editar</button>
-                                                <button type="button" wire:click="toggleSubcategoryStatus({{ $subcategory->id }})" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-bold hover:bg-white focus-visible:outline-3 focus-visible:outline-junmi-coral"><x-admin.icon :name="$subcategory->is_active ? 'circle-off' : 'circle-check'" class="size-4" /> {{ $subcategory->is_active ? 'Desactivar' : 'Activar' }}</button>
-                                            </div>
-                                        </li>
-                                    @endforeach
-                                </ul>
-                            @endif
+                        @if ($category->subcategories->isEmpty())
+                            <div class="mt-3 flex min-w-0 items-center gap-3 rounded-2xl border border-dashed border-junmi-blue/20 bg-junmi-cream/40 px-4 py-3">
+                                <x-admin.icon name="folder-tree" class="size-5 shrink-0 text-junmi-blue/55" />
+                                <p class="min-w-0 text-sm text-junmi-blue/70">Aún no hay subcategorías.</p>
+                            </div>
+                        @else
+                            <ul class="mt-3 grid min-w-0 gap-2">
+                                @foreach ($category->subcategories as $subcategory)
+                                    <li wire:key="subcategory-{{ $subcategory->id }}" class="flex min-w-0 flex-wrap items-center gap-2 rounded-2xl border border-junmi-blue/10 bg-junmi-cream/35 px-3 py-2 sm:flex-nowrap">
+                                        <div class="min-w-0 flex-1">
+                                            <p class="break-words text-sm font-bold">{{ $subcategory->name }}</p>
+                                            <p class="text-xs text-junmi-blue/60">Orden {{ $subcategory->sort_order }}</p>
+                                        </div>
+                                        <span @class(['shrink-0 rounded-full px-2 py-1 text-xs font-bold', 'bg-junmi-blue/10 text-junmi-blue' => $subcategory->is_active, 'bg-junmi-coral/20 text-junmi-brown' => ! $subcategory->is_active])>{{ $subcategory->is_active ? 'Activa' : 'Inactiva' }}</span>
+                                        <div class="flex w-full shrink-0 items-center justify-end gap-1 sm:w-auto">
+                                            <button type="button" wire:click="startEditingSubcategory({{ $subcategory->id }})" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-bold hover:bg-white focus-visible:outline-3 focus-visible:outline-junmi-coral"><x-admin.icon name="pencil" class="size-4" /> Editar</button>
+                                            <button type="button" wire:click="toggleSubcategoryStatus({{ $subcategory->id }})" class="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-bold text-junmi-brown hover:bg-white focus-visible:outline-3 focus-visible:outline-junmi-coral"><x-admin.icon :name="$subcategory->is_active ? 'circle-off' : 'circle-check'" class="size-4" /> {{ $subcategory->is_active ? 'Desactivar' : 'Activar' }}</button>
+                                        </div>
+                                    </li>
+                                @endforeach
+                            </ul>
                         @endif
                     </div>
                 </section>
